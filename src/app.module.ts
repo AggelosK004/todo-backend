@@ -7,24 +7,39 @@ import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
-    // 1. Load .env file
     ConfigModule.forRoot({
       isGlobal: true,
     }),
 
-    // 2. Database Connection
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        type: 'postgres',
-        url: configService.get<string>('DATABASE_URL'), // Reads from Render Env Vars
-        entities: [__dirname + '/**/*.entity{.ts,.js}'],
-        synchronize: true, // Only for development/first deployment
-        ssl: {
-          rejectUnauthorized: false, // Required for Neon.tech
-        },
-      }),
+      useFactory: (configService: ConfigService) => {
+        
+        // 1. Get the URL
+        const dbUrl = configService.get<string>('DATABASE_URL');
+        
+        // 2. Check environment (Safety Check)
+        const nodeEnv = configService.get<string>('NODE_ENV');
+        
+        // Logic: It is "Local" if:
+        // A) There is no URL set (Local defaults)
+        // B) The URL says "localhost" or "127.0.0.1"
+        // C) We are NOT in 'production' mode
+        const isLocal = !dbUrl || dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1') || nodeEnv !== 'production';
+
+        return {
+          type: 'postgres',
+          url: dbUrl,
+          
+          // 👇 KEY FIX: autoLoadEntities prevents "Table not found" errors
+          autoLoadEntities: true, 
+          synchronize: true, // ⚠️ Set to false in real production to avoid data loss
+          
+          // 3. SSL Logic (Fixes "Self-signed certificate" error on Render)
+          ssl: isLocal ? false : { rejectUnauthorized: false },
+        };
+      },
     }),
 
     AuthModule,

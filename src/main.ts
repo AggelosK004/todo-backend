@@ -9,8 +9,14 @@ async function bootstrap() {
 
   app.use(helmet());
 
+  // 2. Security: Enable CORS
   app.enableCors({
-    origin: 'https://aggelos-kolitsis-todolist.netlify.app', 
+    origin: [
+      'https://aggelos-kolitsis-todolist.netlify.app', 
+      'http://localhost:5500', 
+      'http://127.0.0.1:5500', 
+      'http://localhost:3000', 
+    ],
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
   });
